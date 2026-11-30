@@ -75,9 +75,11 @@ uses them for security:
 |---|---|---|
 | `sha1` (via `tungstenite`) | The WebSocket handshake's `Sec-WebSocket-Accept` value, a protocol checksum (RFC 6455) | Not a security function |
 | `sha2` (via `cranelift`) | Wasmtime's compilation cache keys | Not a security function |
-| `ed25519-dalek`, `rand` 0.8 (via `nkeys`, inside `async-nats`) | async-nats' own `.creds` sign-in | Never called: OpenTrack reads the `.creds` file itself and signs with AWS-LC (`crates/ot-nats/src/creds.rs`) |
 | `rand` 0.9 (via `samael`) | samael's default SAML request id | Replaced: OpenTrack overwrites the id with 128 bits from AWS-LC |
 | `argon2`, `blake2` | Checking pre-0.4.0 password hashes | Verification only, until each account signs in once |
+
+OpenTrack does not enable async-nats' `nkeys` feature. It reads `.creds` files
+and signs the server nonce with AWS-LC in `crates/ot-nats/src/creds.rs`.
 
 `ring` is not in the build. rumqttc 0.25.1 pulled it in through webpki
 0.102, only for that crate's error type. `third_party/rumqttc` is that
