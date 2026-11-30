@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Badge, RecordTable, SegmentedControl, Select, Tray } from '@kineticlogic/staresdk'
+import { TbDownload } from 'react-icons/tb'
+import { Badge, Button, RecordTable, SegmentedControl, Select, Tray } from '@kineticlogic/staresdk'
 import type { DecodedSamples, PreviewResult } from '../../../api/client'
 import { InfoTip } from '../../../components/InfoTip'
 import { PIPELINE_COUNTS_INFO } from '../../../lib/sourceState'
@@ -25,6 +26,8 @@ export function SamplesTray({
   decodedSamples,
   decodedError,
   error,
+  capturing,
+  onCapture,
   open,
   onOpenChange,
   followed,
@@ -39,6 +42,8 @@ export function SamplesTray({
   decodedSamples: DecodedSamples | null
   decodedError: string | null
   error: string | null
+  capturing: boolean
+  onCapture?: () => void
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The traced sample being followed through the flow (from 0), if any. */
@@ -93,6 +98,11 @@ export function SamplesTray({
       storageKey="ot.sources.samples.height"
       actions={
         <>
+          {onCapture && (
+            <Button size="sm" variant="secondary" icon={<TbDownload />} disabled={capturing} onClick={onCapture}>
+              {capturing ? 'Capturing…' : 'Capture samples'}
+            </Button>
+          )}
           {followed !== null && (
             <Badge size="sm" color="brand" onRemove={() => onFollow(null)} removeLabel="Stop following">
               Following #{followed + 1}
@@ -104,7 +114,7 @@ export function SamplesTray({
             fields the step added or changed are tinted and ones it removed are struck through. Click a sample to follow it through the
             flow: the steps it passed light up, and the one that dropped it says why. On the input, drag a column onto a Map to map that
             field. Output shows the message that would be published using the active schema. Its track ID is a placeholder for the one assigned by correlation.
-            The dry run publishes nothing.
+            The dry run publishes nothing. Capture samples uses the current Input settings and replaces the source&apos;s stored samples.
           </InfoTip>
           <SegmentedControl
             aria-label="Samples view"
