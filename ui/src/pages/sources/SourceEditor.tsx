@@ -472,12 +472,13 @@ export default function SourceEditor({ id, onClose, onDeleted }: { id: string; o
 
   /** Take a few frames from the feed now, keep them as the source's samples, and offer what they suggest. */
   const capture = async () => {
-    if (!spec) return
+    if (!spec || readOnly || capturing) return
     setCapturing(true)
     try {
       const r = await api.probe({ transport: spec.transport, codec: spec.pipeline.codec, max_frames: 20, max_secs: 15, save_as: id })
       setProbe(r)
       if (!r.frames) toast({ variant: 'warning', message: `No frames captured: ${r.link_error ?? r.hint ?? 'none arrived in time.'}` })
+      setFollowed(null)
       setNonce((n) => n + 1)
     } catch (e) {
       toast({ variant: 'error', title: 'Capture failed', message: errorMessage(e) })
@@ -687,6 +688,8 @@ export default function SourceEditor({ id, onClose, onDeleted }: { id: string; o
                 decodedSamples={decodedSamples}
                 decodedError={decodedError}
                 error={live.error}
+                capturing={capturing}
+                onCapture={readOnly ? undefined : () => void capture()}
                 open
                 onOpenChange={setTrayOpen}
                 followed={followed}
