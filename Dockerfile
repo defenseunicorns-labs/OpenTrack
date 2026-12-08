@@ -123,6 +123,7 @@ COPY --from=openssl-fips /out/fipsmodule.cnf /package-root/etc/opentrack/fipsmod
 COPY docker/openssl-fips.cnf /package-root/etc/opentrack/openssl-fips.cnf
 COPY --from=openssl-fips /out/fips.so /package-root/opt/opentrack/ossl-modules/fips.so
 COPY --from=server /out/opentrack /package-root/usr/bin/opentrack
+RUN ln -s /usr/bin/opentrack /usr/local/bin/opentrack
 COPY --from=ui /ui/dist /package-root/opt/opentrack/ui
 COPY profiles /package-root/opt/opentrack/profiles
 COPY LICENSE /package-root/opt/opentrack/LICENSE
