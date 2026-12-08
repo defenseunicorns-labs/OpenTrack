@@ -112,26 +112,45 @@ RUN set -eu; \
     echo 'opentrack:x:1000:' >> /out/etc/group; \
     mkdir -p /owned/data /owned/home/opentrack
 
-FROM runtime-base
-COPY --from=runtime-libs /out/ /
-COPY --from=runtime-libs --chown=1000:1000 /owned/ /
-COPY --from=openssl-fips /out/fips.so /opt/opentrack/ossl-modules/fips.so
-COPY --from=openssl-fips /out/fipsmodule.cnf /etc/opentrack/fipsmodule.cnf
-COPY docker/openssl-fips.cnf /etc/opentrack/openssl-fips.cnf
-COPY --from=server /out/opentrack /usr/local/bin/opentrack
-COPY --from=ui /ui/dist /opt/opentrack/ui
-COPY profiles /opt/opentrack/profiles
-COPY LICENSE /opt/opentrack/LICENSE
-ENV OT_UI_DIR=/opt/opentrack/ui \
-    OT_PROFILES_DIR=/opt/opentrack/profiles/trackers \
-    OT_SQLITE_PATH=/data/opentrack.db \
-    OPENSSL_CONF=/etc/opentrack/openssl-fips.cnf \
-    OPENSSL_MODULES=/opt/opentrack/ossl-modules \
-    HOME=/home/opentrack
-USER 1000:1000
-WORKDIR /home/opentrack
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["opentrack", "health"]
-VOLUME /data
-EXPOSE 8090
-ENTRYPOINT ["opentrack"]
-CMD ["all"]
+
+# Build .deb package
+FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS debian-package-build
+RUN mkdir -p /package-root/etc/opentrack
+RUN mkdir -p /package-root/opt/opentrack/ossl-modules
+RUN mkdir -p /package-root/usr/bin
+RUN mkdir -p /var/lib/opentrack
+RUN mkdir -p /package-root/DEBIAN
+COPY --from=openssl-fips /out/fipsmodule.cnf /package-root/etc/opentrack/fipsmodule.cnf
+COPY docker/openssl-fips.cnf /package-root/etc/opentrack/openssl-fips.cnf
+COPY --from=openssl-fips /out/fips.so /package-root/opt/opentrack/ossl-modules/fips.so
+COPY --from=server /out/opentrack /package-root/usr/bin/opentrack
+COPY --from=ui /ui/dist /package-root/opt/opentrack/ui
+COPY profiles /package-root/opt/opentrack/profiles
+COPY LICENSE /package-root/opt/opentrack/LICENSE
+COPY deb/control /package-root/DEBIAN/control
+RUN chmod 755 /package-root/DEBIAN
+RUN dpkg-deb --root-owner-group --build /package-root opentrack_1.0.0_amd64.deb
+
+# FROM runtime-base
+# COPY --from=runtime-libs /out/ /
+# COPY --from=runtime-libs --chown=1000:1000 /owned/ /
+# COPY --from=openssl-fips /out/fips.so /opt/opentrack/ossl-modules/fips.so
+# COPY --from=openssl-fips /out/fipsmodule.cnf /etc/opentrack/fipsmodule.cnf
+# COPY docker/openssl-fips.cnf /etc/opentrack/openssl-fips.cnf
+# COPY --from=server /out/opentrack /usr/local/bin/opentrack
+# COPY --from=ui /ui/dist /opt/opentrack/ui
+# COPY profiles /opt/opentrack/profiles
+# COPY LICENSE /opt/opentrack/LICENSE
+# ENV OT_UI_DIR=/opt/opentrack/ui \
+#     OT_PROFILES_DIR=/opt/opentrack/profiles/trackers \
+#     OT_SQLITE_PATH=/data/opentrack.db \
+#     OPENSSL_CONF=/etc/opentrack/openssl-fips.cnf \
+#     OPENSSL_MODULES=/opt/opentrack/ossl-modules \
+#     HOME=/home/opentrack
+# USER 1000:1000
+# WORKDIR /home/opentrack
+# HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["opentrack", "health"]
+# VOLUME /data
+# EXPOSE 8090
+# ENTRYPOINT ["opentrack"]
+# CMD ["all"]
