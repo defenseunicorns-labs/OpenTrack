@@ -1,0 +1,9 @@
+Package: opentrack
+Version: 0.1.10
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: Joel Birlingmair joel.birlingmair@defenseunicorns.com
+Depends: libc6, libpq5, libxml2, libxmlsec1t64 | libxmlsec1, libxmlsec1t64-openssl | libxmlsec1-openssl
+Description: An open, explainable track management server.
+ OpenTrack takes in any number of track and sensor feeds (AIS, ADS-B, TAK/CoT, SAPIENT, STANAG 4607 GMTI, radar and LiDAR plots, ESM bearings and more) and fuses them into one correlated picture, which it publishes to NATS JetStream and TAK. Every merge, split and pairing records the evidence behind it, so an operator can see why it happened and undo it.
