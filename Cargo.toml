@@ -7,7 +7,6 @@ exclude = ["third_party", "sdk"]
 [workspace.package]
 version = "1.0.0"
 edition = "2024"
-repository = "https://github.com/kineticlogic-io/OpenTrack"
 rust-version = "1.100.1"
 license = "MIT"
 # Not published to crates.io; build from this repository.
