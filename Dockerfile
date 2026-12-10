@@ -138,8 +138,7 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     echo "Building version: $CHANNEL" && \
     dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
     SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
-    cp /deb-output/opentrack_${CHANNEL}_${arch}.deb /deb-output/opentrack_${SHASUM}_${arch}.deb && \
-    ls -l /*.deb
+    cp /deb-output/opentrack_${CHANNEL}_${arch}.deb /deb-output/opentrack_${SHASUM}_${arch}.deb
 
 FROM runtime-base
 COPY --from=runtime-libs /out/ /
