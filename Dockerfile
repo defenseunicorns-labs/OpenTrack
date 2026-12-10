@@ -114,6 +114,8 @@ RUN set -eu; \
 
 # Build .deb package
 FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS debian-package-build
+ARG TARGETARCH
+ARG CHANNEL
 RUN mkdir -p /package-root/etc/opentrack
 RUN mkdir -p /package-root/opt/opentrack/ossl-modules
 RUN mkdir -p /package-root/usr/bin
@@ -130,7 +132,13 @@ COPY profiles /package-root/opt/opentrack/profiles
 COPY LICENSE /package-root/opt/opentrack/LICENSE
 COPY deb/control /package-root/DEBIAN/control
 RUN chmod 755 /package-root/DEBIAN
-RUN dpkg-deb --root-owner-group --build /package-root /opentrack_1.0.0_${TARGETARCH:-$(dpkg --print-architecture)}.deb
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
+    CHANNEL="${CHANNEL:-$(sed -n '2s/^Version:[[:space:]]*//p' /package-root/DEBIAN/control)}" && \
+    echo "Building version: $CHANNEL" && \
+    dpkg-deb --root-owner-group --build /package-root "/opentrack_${CHANNEL}_${arch}.deb" && \
+    SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
+    cp /opentrack_${CHANNEL}_${arch}.deb /opentrack_${SHASUM}_${arch}.deb && \
+    ls -l /*.deb
 
 FROM runtime-base
 COPY --from=runtime-libs /out/ /

@@ -63,6 +63,9 @@ jobs:
           platforms: linux/${{ matrix.architecture }}
           push: true
           tags: ${{ needs.source.outputs.image }}:ci-${{ github.sha }}-${{ matrix.architecture }}
+          build-args: |
+            TARGETARCH=${{ matrix.architecture }}
+            CHANNEL=${{ needs.source.outputs.branch-tag }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -98,6 +101,7 @@ jobs:
         env:
           IMAGE: ${{ needs.source.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
+          CHANNEL: ${{ needs.source.outputs.branch-tag }}
         run: |
           CONTAINER_ID=$(docker create "$IMAGE@$DIGEST")
           docker cp "$CONTAINER_ID:/opentrack_1.0.0_${{ matrix.architecture }}.deb" ./opentrack_1.0.0_${{ matrix.architecture }}.deb
