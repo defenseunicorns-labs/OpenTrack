@@ -130,7 +130,7 @@ COPY profiles /package-root/opt/opentrack/profiles
 COPY LICENSE /package-root/opt/opentrack/LICENSE
 COPY deb/control /package-root/DEBIAN/control
 RUN chmod 755 /package-root/DEBIAN
-RUN dpkg-deb --root-owner-group --build /package-root /opentrack_1.0.0_amd64.deb
+RUN dpkg-deb --root-owner-group --build /package-root /opentrack_1.0.0_${TARGETARCH:-$(dpkg --print-architecture)}.deb
 
 FROM runtime-base
 COPY --from=runtime-libs /out/ /
