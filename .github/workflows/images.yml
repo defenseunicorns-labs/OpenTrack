@@ -95,6 +95,9 @@ jobs:
           retention-days: 7
           overwrite: true
       - name: Extract .deb from image
+        env:
+          IMAGE: ${{ needs.source.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           CONTAINER_ID=$(docker create "$IMAGE@$DIGEST")
           docker cp "$CONTAINER_ID:/opentrack_1.0.0_${{ matrix.architecture }}.deb" ./opentrack_1.0.0_${{ matrix.architecture }}.deb
