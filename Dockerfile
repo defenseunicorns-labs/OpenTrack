@@ -122,6 +122,7 @@ RUN mkdir -p /package-root/usr/bin
 RUN mkdir -p /package-root/usr/local/bin
 RUN mkdir -p /var/lib/opentrack
 RUN mkdir -p /package-root/DEBIAN
+RUN mkdir -p /deb-output
 COPY --from=openssl-fips /out/fipsmodule.cnf /package-root/etc/opentrack/fipsmodule.cnf
 COPY docker/openssl-fips.cnf /package-root/etc/opentrack/openssl-fips.cnf
 COPY --from=openssl-fips /out/fips.so /package-root/opt/opentrack/ossl-modules/fips.so
@@ -135,9 +136,9 @@ RUN chmod 755 /package-root/DEBIAN
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     CHANNEL="${CHANNEL:-$(sed -n '2s/^Version:[[:space:]]*//p' /package-root/DEBIAN/control)}" && \
     echo "Building version: $CHANNEL" && \
-    dpkg-deb --root-owner-group --build /package-root "/opentrack_${CHANNEL}_${arch}.deb" && \
+    dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
     SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
-    cp /opentrack_${CHANNEL}_${arch}.deb /opentrack_${SHASUM}_${arch}.deb && \
+    cp /deb-output/opentrack_${CHANNEL}_${arch}.deb /deb-output/opentrack_${SHASUM}_${arch}.deb && \
     ls -l /*.deb
 
 FROM runtime-base

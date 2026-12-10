@@ -103,7 +103,7 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           CONTAINER_ID=$(docker create "$IMAGE@$DIGEST")
-          docker cp "$CONTAINER_ID:/opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb" ./opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb
+          docker cp "$CONTAINER_ID:/deb-output/opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb" ./opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb
           docker rm "$CONTAINER_ID"
       - name: Upload .deb as job artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
