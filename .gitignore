@@ -12,3 +12,5 @@ __pycache__/
 sdk/rust/target/
 package-root
 *.deb
+*.pass
+*.pem
