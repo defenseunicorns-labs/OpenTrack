@@ -63,6 +63,9 @@ jobs:
           platforms: linux/${{ matrix.architecture }}
           push: true
           tags: ${{ needs.source.outputs.image }}:ci-${{ github.sha }}-${{ matrix.architecture }}
+          build-args: |
+            TARGETARCH=${{ matrix.architecture }}
+            CHANNEL=${{ needs.source.outputs.branch-tag }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -91,6 +94,22 @@ jobs:
         with:
           name: opentrack-digest-${{ matrix.architecture }}
           path: ${{ runner.temp }}/digests/${{ matrix.architecture }}.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - name: Extract .deb from image
+        env:
+          IMAGE: ${{ needs.source.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          CONTAINER_ID=$(docker create "$IMAGE@$DIGEST")
+          docker cp "$CONTAINER_ID:/deb-output/opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb" ./opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb
+          docker rm "$CONTAINER_ID"
+      - name: Upload .deb as job artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb
+          path: ./opentrack_${{ needs.source.outputs.branch-tag }}_${{ matrix.architecture }}.deb
           if-no-files-found: error
           retention-days: 7
           overwrite: true

@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
       packages: write
       actions: read
     steps:
@@ -100,6 +100,24 @@ jobs:
           name: image-digest
           path: image-digest.txt
           overwrite: true
+      - name: Extract .deb packages from multi-arch image
+        run: |
+          ref="$(python3 -c 'import json; print(json.load(open("release-candidate.json"))["reference"])')"
+          mkdir -p ./release-debs
+          for arch in amd64 arm64; do
+            echo "Extracting .deb for linux/$arch from $ref..."
+            CONTAINER_ID=$(docker create --platform "linux/$arch" "$ref")
+            docker cp "$CONTAINER_ID:/deb-output/." ./release-debs/
+            docker rm "$CONTAINER_ID"
+          done
+          ls -la ./release-debs
+      - name: Upload .deb packages to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          # Uploads all extracted .deb files to the release
+          gh release upload "$TAG" ./release-debs/*.deb --clobber
 
   sbom:
     runs-on: ubuntu-latest

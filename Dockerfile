@@ -110,28 +110,51 @@ RUN set -eu; \
     cp /base/etc/passwd /out/etc/passwd; cp /base/etc/group /out/etc/group; \
     echo 'opentrack:x:1000:1000:opentrack:/home/opentrack:/sbin/nologin' >> /out/etc/passwd; \
     echo 'opentrack:x:1000:' >> /out/etc/group; \
-    mkdir -p /owned/data /owned/home/opentrack
+    mkdir -p /owned/var/lib/opentrack /owned/home/opentrack
+
+# Build .deb package
+FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS debian-package-build
+ARG TARGETARCH
+ARG CHANNEL
+RUN mkdir -p /package-root/etc/opentrack
+RUN mkdir -p /package-root/opt/opentrack/ossl-modules
+RUN mkdir -p /package-root/usr/bin
+RUN mkdir -p /package-root/usr/local/bin
+RUN mkdir -p /var/lib/opentrack
+RUN mkdir -p /package-root/DEBIAN
+RUN mkdir -p /deb-output
+COPY --from=openssl-fips /out/fipsmodule.cnf /package-root/etc/opentrack/fipsmodule.cnf
+COPY docker/openssl-fips.cnf /package-root/etc/opentrack/openssl-fips.cnf
+COPY --from=openssl-fips /out/fips.so /package-root/opt/opentrack/ossl-modules/fips.so
+COPY --from=server /out/opentrack /package-root/usr/bin/opentrack
+RUN ln -sf /usr/bin/opentrack /package-root/usr/local/bin/opentrack
+COPY --from=ui /ui/dist /package-root/opt/opentrack/ui
+COPY profiles /package-root/opt/opentrack/profiles
+COPY LICENSE /package-root/opt/opentrack/LICENSE
+COPY deb/control /package-root/DEBIAN/control
+RUN chmod 755 /package-root/DEBIAN
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
+    CHANNEL="${CHANNEL:-$(sed -n '2s/^Version:[[:space:]]*//p' /package-root/DEBIAN/control)}" && \
+    echo "Building version: $CHANNEL" && \
+    dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
+    SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
+    cp /deb-output/opentrack_${CHANNEL}_${arch}.deb /deb-output/opentrack_${SHASUM}_${arch}.deb
 
 FROM runtime-base
 COPY --from=runtime-libs /out/ /
 COPY --from=runtime-libs --chown=1000:1000 /owned/ /
-COPY --from=openssl-fips /out/fips.so /opt/opentrack/ossl-modules/fips.so
-COPY --from=openssl-fips /out/fipsmodule.cnf /etc/opentrack/fipsmodule.cnf
-COPY docker/openssl-fips.cnf /etc/opentrack/openssl-fips.cnf
-COPY --from=server /out/opentrack /usr/local/bin/opentrack
-COPY --from=ui /ui/dist /opt/opentrack/ui
-COPY profiles /opt/opentrack/profiles
-COPY LICENSE /opt/opentrack/LICENSE
+COPY --from=debian-package-build /package-root/ /
+COPY --from=debian-package-build /deb-output/ /deb-output/
 ENV OT_UI_DIR=/opt/opentrack/ui \
     OT_PROFILES_DIR=/opt/opentrack/profiles/trackers \
-    OT_SQLITE_PATH=/data/opentrack.db \
+    OT_SQLITE_PATH=/var/lib/opentrack/opentrack.db \
     OPENSSL_CONF=/etc/opentrack/openssl-fips.cnf \
     OPENSSL_MODULES=/opt/opentrack/ossl-modules \
     HOME=/home/opentrack
 USER 1000:1000
 WORKDIR /home/opentrack
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["opentrack", "health"]
-VOLUME /data
+VOLUME /var/lib/opentrack/
 EXPOSE 8090
 ENTRYPOINT ["opentrack"]
 CMD ["all"]

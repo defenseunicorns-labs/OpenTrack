@@ -77,7 +77,7 @@ Publishing a GitHub release runs `.github/workflows/release.yml`, which:
    cryptography never touches the key (SC-13). The signature is not uploaded to a public transparency log. The script then verifies
    the signature.
 4. Promotes the version tag only after signing and verification, and attaches
-   the two SBOMs and `image-digest.txt` to the release. Missing signing secrets or
+   the two SBOMs, a .deb package file for each architecture, and `image-digest.txt` to the release. Missing signing secrets or
    a missing successful CI build record fail closed before version-tag promotion.
 
 The separate `.github/workflows/images.yml` publishes `main`, `release`, and

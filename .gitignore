@@ -10,3 +10,7 @@ node_modules
 .env
 __pycache__/
 sdk/rust/target/
+package-root
+*.deb
+*.pass
+*.pem
