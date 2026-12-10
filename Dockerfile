@@ -135,6 +135,8 @@ COPY deb/control /package-root/DEBIAN/control
 RUN chmod 755 /package-root/DEBIAN
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     CHANNEL="${CHANNEL:-$(sed -n '2s/^Version:[[:space:]]*//p' /package-root/DEBIAN/control)}" && \
+    sed -i "s/^Version:.*/Version: ${CHANNEL}/" /package-root/DEBIAN/control && \
+    sed -i "s/^Architecture:.*/Architecture: ${arch}/" /package-root/DEBIAN/control && \
     echo "Building version: $CHANNEL" && \
     dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
     SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
