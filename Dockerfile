@@ -144,7 +144,7 @@ FROM runtime-base
 COPY --from=runtime-libs /out/ /
 COPY --from=runtime-libs --chown=1000:1000 /owned/ /
 COPY --from=debian-package-build /package-root/ /
-COPY --from=debian-package-build /*.deb /
+COPY --from=debian-package-build /deb-output/ /deb-output/
 ENV OT_UI_DIR=/opt/opentrack/ui \
     OT_PROFILES_DIR=/opt/opentrack/profiles/trackers \
     OT_SQLITE_PATH=/var/lib/opentrack/opentrack.db \
