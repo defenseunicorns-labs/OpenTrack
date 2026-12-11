@@ -135,9 +135,9 @@ COPY deb/control /package-root/DEBIAN/control
 RUN chmod 755 /package-root/DEBIAN
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     CHANNEL="${CHANNEL:-$(sed -n '2s/^Version:[[:space:]]*//p' /package-root/DEBIAN/control)}" && \
-    CHANNEL=$(printf '%s' "$CHANNEL" | sed 's/[^a-zA-Z0-9.+~-]/+/g; s/-/~/g') && \
-    case "$CHANNEL" in [0-9]*) ;; *) CHANNEL="0~$CHANNEL" ;; esac && \
-    sed -i "s/^Version:.*/Version: ${CHANNEL}/" /package-root/DEBIAN/control && \
+    DEBIANVERSION=$(printf '%s' "$CHANNEL" | sed 's/[^a-zA-Z0-9.+~-]/+/g; s/-/~/g') && \
+    case "$DEBIANVERSION" in [0-9]*) ;; *) DEBIANVERSION="0~$DEBIANVERSION" ;; esac && \
+    sed -i "s/^Version:.*/Version: ${DEBIANVERSION}/" /package-root/DEBIAN/control && \
     sed -i "s/^Architecture:.*/Architecture: ${arch}/" /package-root/DEBIAN/control && \
     echo "Building version: $CHANNEL" && \
     dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
