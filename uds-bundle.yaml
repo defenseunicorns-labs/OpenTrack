@@ -1,0 +1,122 @@
+kind: UDSBundle
+metadata:
+  description: OpenTrack with dependencies
+  name: opentrack
+  source: https://github.com/defenseunicorns/uds-cuas
+  url: https://github.com/defenseunicorns/uds-cuas
+  vendor: Defense Unicorns
+  version: 0.1.10
+packages:
+  - name: valkey
+    namespace: valkey-opentrack
+    overrides:
+      valkey:
+        valkey:
+          values:
+            - path: primary.resources
+              value:
+                requests:
+                  memory: 256Mi
+                limits:
+                  memory: 512Mi
+        uds-valkey-config:
+          values:
+            - path: additionalNetworkAllow
+              value:
+                - description: Allow OpenTrack to use its Valkey store
+                  direction: Ingress
+                  port: 6379
+                  remoteNamespace: opentrack
+                  remoteSelector:
+                    app.kubernetes.io/name: opentrack
+                  selector:
+                    app.kubernetes.io/name: valkey
+            - path: copyPassword
+              value:
+                enabled: true
+                namespace: opentrack
+                secretKey: password
+                secretName: opentrack-valkey-password
+    ref: 8.1.9-uds.0-unicorn
+    repository: ghcr.io/uds-packages/private/valkey
+  - name: postgres-operator
+    overrides:
+      postgres-operator:
+        uds-postgres-config:
+          values:
+            - path: postgresql
+              value:
+                databases:
+                  fleetdb: uds-fleet-command.admin
+                  opentrack: opentrack.opentrack
+                  sapient_node: sapient-node.sapient-node
+                enabled: true
+                ingress:
+                  - remoteNamespace: uds-fleet-command
+                  - remoteNamespace: opentrack
+                    remoteSelector:
+                      app.kubernetes.io/name: opentrack
+                  - remoteNamespace: sapient-node
+                    remoteSelector:
+                      app.kubernetes.io/name: sapient-node
+                    port: 5432
+                numberOfInstances: 1
+                teamId: uds
+                users:
+                  uds-fleet-command.admin: []
+                  opentrack.opentrack: []
+                  sapient-node.sapient-node: []
+                version: "16"
+                volume:
+                  size: 10Gi
+    ref: 1.15.1-uds.27-unicorn
+    repository: ghcr.io/uds-packages/private/postgres-operator
+  - name: nats
+    namespace: nats
+    overrides:
+      nats:
+        nats:
+          values:
+            - path: config
+              value:
+                jetstream:
+                  enabled: true
+                  fileStore:
+                    pvc:
+                      size: 1Gi
+        uds-nats-config:
+          values:
+            - path: jetstream
+              value:
+                enabled: true
+            - path: network
+              value:
+                monitoring:
+                  jetstream:
+                    enabled: true
+    ref: 2.14.3-uds.2-unicorn
+    repository: ghcr.io/uds-packages/private/nats
+  - name: opentrack
+    path: ./build/
+    ref: 0.1.10
+    overrides:
+      opentrack:
+        opentrack:
+          values:
+            - path: storage.backend
+              value: postgres
+            - path: sourceAccess.enabled
+              value: true
+            - path: sourceAccess.tcpPorts
+              value: [7000, 7001, 7002, 7003]
+            - path: sourceAccess.udpPorts
+              value: [7100, 7101, 7102, 7103]
+            - path: sourceAccess.approvals.auto
+              value: true
+            - path: sso.adminGroup
+              value: /C-UAS/OpenTrack Admin
+          variables:
+            - name: OT_CONTRIBUTOR_EVIDENCE_SECRET
+              description: Optional OpenTrack evidence configuration and writer credentials Secret
+              path: evidence.secret
+              default: ""
