@@ -1,8 +1,8 @@
 Package: opentrack
-Version: 0.1.10
+Version: replacedByCI
 Section: utils
 Priority: optional
-Architecture: amd64
+Architecture: replacedByCI
 Maintainer: Joel Birlingmair joel.birlingmair@defenseunicorns.com
 Depends: libc6, libpq5, libxml2, libxmlsec1t64 | libxmlsec1, libxmlsec1t64-openssl | libxmlsec1-openssl
 Description: An open, explainable track management server.
