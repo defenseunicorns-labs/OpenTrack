@@ -48,17 +48,17 @@ valkey:
     failoverTimeout: 18000
 
   metrics:
-    enabled: true
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/redis-exporter
-      tag: 1.76.0-debian-12-r0
+    enabled: false
+    # image:
+    #   registry: docker.io
+    #   repository: bitnamilegacy/redis-exporter
+    #   tag: 1.76.0-debian-12-r0
 
   url: redis://valkey-primary.valkey-opentrack.svc.cluster.local:6379
   host: valkey-primary.valkey-opentrack.svc.cluster.local:6379
   urlSecret: opentrack-valkey-url
-  passwordSecret: opentrack-valkey-password
-  passwordKey: password
+  passwordSecret: valkey-password
+  passwordKey: valkey-password
 
   architecture: standalone
 
