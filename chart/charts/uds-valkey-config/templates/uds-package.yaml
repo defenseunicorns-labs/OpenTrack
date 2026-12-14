@@ -1,0 +1,28 @@
+# Copyright 2024 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+apiVersion: uds.dev/v1alpha1
+kind: Package
+metadata:
+  name: valkey
+  namespace: {{ .Release.Namespace }}
+spec:
+  monitor:
+    - selector:
+        app.kubernetes.io/name: valkey
+      targetPort: 9121
+      portName: http-metrics
+      description: Metrics
+  network:
+    serviceMesh:
+      mode: {{ if .Values.ambient }}ambient{{ else }}sidecar{{ end }}
+    allow:
+      - direction: Ingress
+        remoteGenerated: IntraNamespace
+      - direction: Egress
+        remoteGenerated: IntraNamespace
+
+      # Custom rules for additional networking access
+      {{- with .Values.additionalNetworkAllow }}
+      {{ toYaml . | nindent 6 }}
+      {{- end }}
