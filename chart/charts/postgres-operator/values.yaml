@@ -4,9 +4,21 @@
 ambient: true
 
 postgresql:
-  enabled: false
+  databases:
+    opentrack: opentrack.opentrack
+  enabled: true
+  ingress:
+    - remoteNamespace: opentrack
+      remoteSelector:
+        app.kubernetes.io/name: opentrack
+  numberOfInstances: 1
+  teamId: uds
+  users:
+    opentrack.opentrack: []
+  version: "16"
+  volume:
+    size: 10Gi
   parameters: []
-  ingress: []
   resources:
     limits:
       cpu: 500m
@@ -46,7 +58,7 @@ job:
   # Job image to use for running extension loading jobs (e.g. ghcr.io/zalando/spilo-17:4.0-p2 - needs the psql client)
   image: ""
 
-# additionalNetworkAllow: []
+additionalNetworkAllow: []
   # - direction: Egress
   #   selector:
   #     app.kubernetes.io/name: postgres-operator
