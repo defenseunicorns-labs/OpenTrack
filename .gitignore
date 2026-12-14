@@ -15,3 +15,4 @@ package-root
 *.pass
 *.pem
 *.tgz
+out.yaml
