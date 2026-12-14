@@ -14,3 +14,4 @@ package-root
 *.deb
 *.pass
 *.pem
+*.tgz
