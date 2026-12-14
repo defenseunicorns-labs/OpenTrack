@@ -5,5 +5,8 @@ dependencies:
 - name: postgres-operator
   repository: https://opensource.zalando.com/postgres-operator/charts/postgres-operator
   version: 2.0.3
-digest: sha256:62d0aab037481502ac1739c17ccacd9d6faa9d16a6aa67c2deeaf7e67dcf2698
-generated: "2026-12-14T17:03:30.878987-06:00"
+- name: nats
+  repository: https://nats-io.github.io/k8s/helm/charts
+  version: 2.15.3
+digest: sha256:08fac1a518f569ec4fa52edfa1b770a91295a3be73ae39fd6b57dc29067e9781
+generated: "2026-12-14T17:21:05.945038-06:00"

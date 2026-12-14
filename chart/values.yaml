@@ -129,6 +129,7 @@ postgres-operator:
     password_rotation_interval: 90
 
 nats:
+  enabled: true
   url: tls://nats.nats.svc.cluster.local:4222
   tlsFirst: true
   caConfigMap: nats-ca-bundle

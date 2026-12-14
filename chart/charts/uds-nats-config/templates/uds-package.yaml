@@ -1,0 +1,129 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+apiVersion: uds.dev/v1alpha1
+kind: Package
+metadata:
+  name: nats
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- include "uds-nats-config.annotations" . | nindent 4 }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+spec:
+  {{- if .Values.network.monitoring.enabled }}
+  monitor:
+    - selector:
+        app.kubernetes.io/name: nats
+      targetPort: 7777
+      portName: prom-metrics
+      path: /metrics
+      kind: PodMonitor
+      description: Metrics scraping for NATS
+  {{- end }}
+  network:
+    serviceMesh:
+      mode: {{ .Values.network.serviceMesh.mode | default "ambient" }}
+    allow:
+      - direction: Ingress
+        remoteGenerated: IntraNamespace
+
+      - direction: Egress
+        remoteGenerated: IntraNamespace
+
+      # NACK (optional component) watches jetstream.nats.io CRDs cluster-wide.
+      - direction: Egress
+        selector:
+          app.kubernetes.io/name: nack
+        remoteGenerated: KubeAPI
+        description: "NACK JetStream controller watching jetstream.nats.io CRDs"
+
+      {{- if .Values.network.monitoring.enabled }}
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: {{ .Values.network.monitoring.namespace | default "monitoring" }}
+        {{- with .Values.network.monitoring.selector }}
+        remoteSelector:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        port: 8222
+        description: "Prometheus scraping NATS monitor endpoint"
+
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: {{ .Values.network.monitoring.namespace | default "monitoring" }}
+        {{- with .Values.network.monitoring.selector }}
+        remoteSelector:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        port: 7777
+        description: "Prometheus scraping NATS exporter endpoint"
+      {{- end }}
+
+      {{- if .Values.network.allowClientsFrom.enabled }}
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: {{ .Values.network.allowClientsFrom.namespace | default "*" | quote }}
+        {{- with .Values.network.allowClientsFrom.selector }}
+        remoteSelector:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        port: 4222
+        description: "NATS client connections"
+      {{- end }}
+
+      {{- if .Values.network.externalNats.enabled }}
+      {{- if .Values.network.externalNats.hosts }}
+      {{- range $host := .Values.network.externalNats.hosts }}
+      - direction: Egress
+        selector:
+          app.kubernetes.io/name: nats
+        {{- with $.Values.network.externalNats.serviceAccount }}
+        serviceAccount: {{ . }}
+        {{- end }}
+        remoteHost: {{ $host | quote }}
+        remoteProtocol: TLS
+        port: {{ $.Values.network.externalNats.port }}
+        description: "Egress to external NATS server {{ $host }}"
+      {{- end }}
+      {{- else }}
+      - direction: Egress
+        selector:
+          app.kubernetes.io/name: nats
+        {{- if .Values.network.externalNats.serviceAccount }}
+        serviceAccount: {{ .Values.network.externalNats.serviceAccount }}
+        {{- end }}
+        remoteGenerated: {{ .Values.network.externalNats.remoteGenerated | default "Anywhere" }}
+        port: {{ .Values.network.externalNats.port }}
+        description: "Egress to external NATS servers"
+      {{- end }}
+      {{- end }}
+
+      {{- if .Values.network.externalAccess.enabled }}
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: {{ .Release.Namespace }}
+        remoteSelector:
+          app: passthrough-ingressgateway
+        remoteServiceAccount: passthrough-ingressgateway
+        # NetworkPolicy matches the NATS pod port, not the client-facing
+        # gateway port (network.externalAccess.port), so this is always 4222.
+        port: 4222
+        description: "External NATS clients via the passthrough gateway"
+
+      - direction: Ingress
+        selector:
+          app: passthrough-ingressgateway
+        remoteGenerated: Anywhere
+        port: 4222
+        description: "External NATS clients to the passthrough gateway"
+      {{- end }}
+
+      # Custom rules for additional scenarios
+      {{- with .Values.additionalNetworkAllow }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}

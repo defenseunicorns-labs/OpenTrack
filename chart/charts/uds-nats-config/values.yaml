@@ -1,0 +1,102 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+# Released UDS package version for the uds.dev/package-version annotation.
+# Set by Zarf from the package metadata via values/config-templated-values.yaml
+packageVersion: ""
+
+# Cluster domain. In the package it is set by the shared.domain mapping (common/zarf.yaml), which also feeds the passthrough Gateway host
+domain: uds.dev
+
+jetstream:
+  enabled: false
+
+# Operator-mode user credentials, each the plain text of a .creds file. Generate
+# them with scripts/nats-gen-identity.sh. An empty value renders no Secret, so
+# the Secret can also be created outside this chart.
+auth:
+  # Secret nats-sys-creds: the SYS account's user, used by nats-box.
+  sysCreds: ""
+  # Secret nats-nack-creds: the JetStream account's user, used by NACK.
+  nackCreds: ""
+
+# Network policy configuration
+network:
+  serviceMesh:
+    # ambient or sidecar (mirrors the Package CR's network.serviceMesh.mode)
+    mode: ambient
+
+  # Allow Prometheus to scrape NATS metrics
+  # Requires config.monitor.enabled=true in NATS chart values
+  monitoring:
+    enabled: true
+    namespace: monitoring
+    selector:
+      app.kubernetes.io/name: prometheus
+
+    jetstream:
+      enabled: true
+
+  # Allow client connections from other namespaces
+  # Set to specific namespace or "*" for all namespaces
+  allowClientsFrom:
+    enabled: true
+    namespace: "*"
+    selector: {}
+
+  # Allow egress to external NATS servers (for leafnodes/gateways).
+  externalNats:
+    enabled: false
+    hosts: []
+    port: 4222
+    serviceAccount: ""
+    remoteGenerated: Anywhere
+
+  # External access for out-of-cluster clients via a chart-owned TLS-passthrough
+  externalAccess:
+    enabled: false
+    subdomain: nats
+    # Client-facing port for the VirtualService TLS match; fed from shared.port.
+    port: 4222
+
+additionalNetworkAllow: []
+
+# TLS configuration (NATS-native TLS-first; see docs/configuration.md).
+tls:
+  enabled: true
+
+  client:
+    # External chain (nats-external-tls): inline base64-encoded PEM material,
+    external:
+      cacert: ""
+      cert: ""
+      key: ""
+    # Bring-your-own client cert (enterprise/FIPS/DoD PKI). When enabled, the
+    # chart renders the fixed `nats-server-tls` Secret from the material below
+    byo:
+      enabled: false
+      cacert: ""
+      cert: ""
+      key: ""
+    # cert-manager issuance for the client listener
+    # renders Certificate CRs instead of the client Secrets; cert-manager
+    certManager:
+      enabled: false
+      issuerRef:
+        name: ""
+        kind: ClusterIssuer
+        group: cert-manager.io
+      caBundle: ""
+      duration: 2160h           # 90d
+      renewBefore: 360h         # 15d
+
+  cluster:
+    certManager:
+      enabled: false
+      issuerRef:
+        name: ""
+        kind: ClusterIssuer
+        group: cert-manager.io
+      caBundle: ""              # required when enabled
+      duration: 2160h           # 90d
+      renewBefore: 360h         # 15d
