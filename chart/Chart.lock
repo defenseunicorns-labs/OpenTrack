@@ -2,5 +2,8 @@ dependencies:
 - name: valkey
   repository: oci://ghcr.io/defenseunicorns/bitferno
   version: 4.0.3
-digest: sha256:99c344bf34044675de8585a9783ec44f29fe2a87ac6c1863e5b0c7c846371b70
-generated: "2026-12-14T12:46:32.327116-06:00"
+- name: postgres-operator
+  repository: https://opensource.zalando.com/postgres-operator/charts/postgres-operator
+  version: 2.0.3
+digest: sha256:62d0aab037481502ac1739c17ccacd9d6faa9d16a6aa67c2deeaf7e67dcf2698
+generated: "2026-12-14T17:03:30.878987-06:00"
