@@ -29,6 +29,12 @@ postgresql:
   additionalVolumes: []
   env: []
 
+metrics:
+  image: "quay.io/prometheuscommunity/postgres-exporter:v0.21.1"
+
+job:
+  image: "ghcr.io/zalando/spilo-18:4.1-p2"
+
 # Example values for postgresql
 #
 # postgresql:
@@ -53,10 +59,6 @@ postgresql:
 #     - remoteNamespace: tempo
 #       remoteSelector:
 #         app.kubernetes.io/name: tempo
-
-job:
-  # Job image to use for running extension loading jobs (e.g. ghcr.io/zalando/spilo-17:4.0-p2 - needs the psql client)
-  image: ""
 
 additionalNetworkAllow: []
   # - direction: Egress
