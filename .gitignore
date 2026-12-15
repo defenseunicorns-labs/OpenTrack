@@ -16,3 +16,4 @@ package-root
 *.pem
 *.tgz
 out.yaml
+*.zst
