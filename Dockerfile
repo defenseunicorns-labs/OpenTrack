@@ -140,9 +140,7 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     sed -i "s/^Version:.*/Version: ${DEBIANVERSION}/" /package-root/DEBIAN/control && \
     sed -i "s/^Architecture:.*/Architecture: ${arch}/" /package-root/DEBIAN/control && \
     echo "Building version: $CHANNEL" && \
-    dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb" && \
-    SHASUM=$(sha256sum /opentrack_${CHANNEL}_${arch}.deb | awk '{print $1}') && \
-    cp /deb-output/opentrack_${CHANNEL}_${arch}.deb /deb-output/opentrack_${SHASUM}_${arch}.deb
+    dpkg-deb --root-owner-group --build /package-root "/deb-output/opentrack_${CHANNEL}_${arch}.deb"
 
 FROM runtime-base
 COPY --from=runtime-libs /out/ /
