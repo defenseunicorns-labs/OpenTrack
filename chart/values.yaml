@@ -171,8 +171,8 @@ postgres-operator:
 nats:
   enabled: true
   fullnameOverride: nats
-  url: tls://nats.opentrack.svc.cluster.local:4222
-  tlsFirst: true
+  url: nats://nats.opentrack.svc.cluster.local:4222
+  tlsFirst: false
   caConfigMap: nats-ca-bundle
   caKey: ca.crt
   # Optional explicit PEM. At install time the chart copies the NATS package's
@@ -245,6 +245,7 @@ nats:
           - {{ . | toString | lower | quote }}
           {{- end }}
     jetstream:
+      enabled: true
       memoryStore:
         enabled: true
       merge:

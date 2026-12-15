@@ -171,9 +171,9 @@ spec:
                 path: password
         - name: nats-ca
           configMap:
-            name: opentrack-nats-ca
+            name: {{ .Values.nats.caConfigMap }}
             items:
-              - key: ca.crt
+              - key: {{ .Values.nats.caKey | default "ca.crt" }}
                 path: ca.crt
         {{- if eq .Values.storage.backend "postgres" }}
         - name: postgres-password

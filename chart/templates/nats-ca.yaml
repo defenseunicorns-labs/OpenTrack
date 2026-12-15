@@ -1,4 +1,4 @@
-{{- $source := lookup "v1" "ConfigMap" "nats" .Values.nats.caConfigMap -}}
+{{- $source := lookup "v1" "ConfigMap" .Release.Namespace .Values.nats.caConfigMap -}}
 {{- $ca := .Values.nats.caPem -}}
 {{- if and (not $ca) $source -}}
 {{- $ca = index $source.data .Values.nats.caKey -}}

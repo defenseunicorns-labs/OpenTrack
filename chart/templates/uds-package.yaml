@@ -35,6 +35,15 @@ spec:
           checks:
             paths: [/healthz]
     allow:
+      # 1. Allow egress to Keycloak for SAML metadata / SSO
+      - direction: Egress
+        selector:
+          app.kubernetes.io/name: opentrack # match your opentrack pod labels
+        remoteNamespace: keycloak
+        remoteSelector:
+          app.kubernetes.io/name: keycloak
+        port: 8080
+        description: "Allow opentrack to fetch SAML metadata from Keycloak"
       - direction: Ingress
         remoteGenerated: IntraNamespace
       - direction: Egress
