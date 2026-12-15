@@ -96,10 +96,12 @@ spec:
               value: /etc/opentrack/valkey/password
             - name: OT_NATS_URL
               value: {{ .Values.nats.url | quote }}
+            {{- if hasPrefix "tls://" .Values.nats.url }}
             - name: OT_NATS_CA
               value: /etc/opentrack/nats/ca.crt
             - name: OT_NATS_TLS_FIRST
               value: {{ .Values.nats.tlsFirst | quote }}
+            {{- end }}
             {{- if .Values.sso.enabled }}
             - name: OT_SAML_IDP_METADATA_URL
               value: {{ .Values.sso.metadataUrl | quote }}
