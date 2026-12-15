@@ -1,0 +1,32 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+{{- if .Values.network.monitoring.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "grafana-dashboard-nats"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: nats
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    grafana_dashboard: "1"
+data:
+  nats.json: |-
+{{ $.Files.Get "grafana/dashboards/nats.json" | indent 4 }}
+---
+{{- if .Values.network.monitoring.jetstream.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "grafana-dashboard-nats-jetstream"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: nats
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    grafana_dashboard: "1"
+data:
+  nats-jetstream.json: |-
+{{ $.Files.Get "grafana/dashboards/nats-jetstream.json" | indent 4 }}
+{{- end }}
+{{- end }}

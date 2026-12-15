@@ -1,8 +1,11 @@
+# Copyright 2024 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
 domain: uds.dev
 
 image:
   repository: localhost:5000/opentrack
-  tag: uds-dev-0.1.10
+  tag: uds-dev-0.1.11
   pullPolicy: IfNotPresent
 
 replicaCount: 1
@@ -27,22 +30,6 @@ storage:
 # sources can select paths below /source-files without an OpenTrack rebuild.
 fileShare:
   claimName: ""
-
-valkey:
-  url: redis://valkey-primary.valkey-opentrack.svc.cluster.local:6379
-  host: valkey-primary.valkey-opentrack.svc.cluster.local:6379
-  urlSecret: opentrack-valkey-url
-  passwordSecret: opentrack-valkey-password
-  passwordKey: password
-
-nats:
-  url: tls://nats.nats.svc.cluster.local:4222
-  tlsFirst: true
-  caConfigMap: nats-ca-bundle
-  caKey: ca.crt
-  # Optional explicit PEM. At install time the chart copies the NATS package's
-  # CA ConfigMap into this namespace when this is empty.
-  caPem: ""
 
 sso:
   enabled: true
@@ -82,3 +69,228 @@ sourceAccess:
     udp_ports: []
     tcp_ingress_ports: []
     multicast: []
+
+valkey:
+  enabled: true
+  fullnameOverride: valkey
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/valkey
+    tag: 8.1.3-debian-12-r3
+
+  primary:
+    resources:
+      requests:
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
+  sentinel:
+    image:
+      registry: docker.io
+      repository: bitnamilegacy/valkey-sentinel
+      tag: 8.1.3-debian-12-r3
+    primarySet: mymaster
+    automateClusterRecovery: true
+    downAfterMilliseconds: 2000
+    failoverTimeout: 18000
+
+  metrics:
+    enabled: false
+    # image:
+    #   registry: docker.io
+    #   repository: bitnamilegacy/redis-exporter
+    #   tag: 1.76.0-debian-12-r0
+
+  url: redis://valkey-primary.opentrack.svc.cluster.local:6379
+  host: valkey-primary.opentrack.svc.cluster.local:6379
+  urlSecret: opentrack-valkey-url
+  passwordSecret: valkey-password
+  passwordKey: valkey-password
+
+  architecture: standalone
+
+  auth:
+    existingSecret: valkey-password
+    existingSecretPasswordKey: valkey-password
+
+postgres-operator:
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: zalando/postgres-operator
+    tag: v2.0.3
+  configLogicalBackup:
+    logical_backup_docker_image: "ghcr.io/zalando/postgres-operator/logical-backup:v2.0.3"
+  configGeneral:
+    docker_image: "ghcr.io/zalando/spilo-18:4.1-p2"
+    # Without enable_lazy_spilo_upgrade set to true the pods will do a rolling upgrade every resync_period. We have
+    # experienced issues with database corruption when this happens. Deciding instead to do lazy upgrading which means the
+    # StatefulSet is modified but a rolling update is not automatically triggered.
+    enable_lazy_spilo_upgrade: true
+    kubernetes_use_configmaps: false # false for now, will eventually set to true for an endpoint migration: https://github.com/zalando/postgres-operator/blob/v2.0.3/docs/migrate.md#k8s-endpoints-are-deprecated
+    resync_period: "5m"
+  configPostgresPodResources:
+    default_cpu_request: "100m"
+    default_memory_request: "100Mi"
+    default_cpu_limit: "500m"
+    default_memory_limit: "500Mi"
+    min_cpu_limit: "250m"
+    min_memory_limit: "250Mi"
+  configConnectionPooler:
+    connection_pooler_image: "ghcr.io/cloudnative-pg/pgbouncer:1.26.1"
+    connection_pooler_default_cpu_request: "100m"
+    connection_pooler_default_cpu_limit: "500m"
+    connection_pooler_default_memory_request: "100Mi"
+    connection_pooler_default_memory_limit: "100Mi"
+  configKubernetes:
+    spilo_allow_privilege_escalation: false
+    inherited_labels:
+      - "sidecar.istio.io/inject"
+    # If you are specifying a storage class backed by EFS, ensure it is configured with uid: 101, gid: 103
+    spilo_runasuser: 101
+    spilo_runasgroup: 103
+    spilo_fsgroup: 103
+    enable_cross_namespace_secret: true
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "250Mi"
+    limits:
+      cpu: "1"
+      memory: "2000Mi"
+  securityContext:
+    runAsUser: 1000
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+  configUsers:
+    enable_password_rotation: false # False for now, pepr-bae needed to cycle applications using the creds
+    password_rotation_interval: 90
+
+nats:
+  enabled: true
+  fullnameOverride: nats
+  url: nats://nats.opentrack.svc.cluster.local:4222
+  tlsFirst: false
+  caConfigMap: nats-ca-bundle
+  caKey: ca.crt
+  # Optional explicit PEM. At install time the chart copies the NATS package's
+  # CA ConfigMap into this namespace when this is empty.
+  caPem: ""
+  # Baseline Helm values for the upstream nats chart (chart keyspace), applied as a
+  # chart valuesFile by common/zarf.yaml. Flavor files (upstream/unicorn-values.yaml)
+  # layer image pins on top; deploy-time overrides arrive via the .nats Zarf Values
+  # mapping in common/zarf.yaml.
+  # Metrics are scraped through the UDS Package CR's monitor block
+  # (charts/uds-nats-config), not the chart's own PodMonitor.
+  promExporter:
+    enabled: true
+
+  reloader:
+    patch:
+      - $tplYamlSpread: |
+          {{- if .Values.config.nats.tls.enabled }}
+          {{- range list "nats/tls.crt" "nats/tls.key" "external/tls.crt" "external/tls.key" }}
+          - op: add
+            path: /args/-
+            value: -config
+          - op: add
+            path: /args/-
+            value: /etc/nats-certs/{{ . }}
+          {{- end }}
+          {{- end }}
+
+  natsBox:
+    container:
+      merge:
+        workingDir: /tmp
+
+  # Extra server tags (key:value strings) appended after the jetstream tag.
+  serverTags: []
+
+  config:
+    nats:
+      tls:
+        # Fixed name; must match the hardcoded client Secret rendered by
+        # uds-nats-config (charts/uds-nats-config/templates/nats-server-tls.yaml).
+        secretName: nats-server-tls
+        merge:
+          handshake_first: true
+        patch:
+          - op: remove
+            path: /cert_file
+          - op: remove
+            path: /key_file
+          - op: add
+            path: /certs
+            value:
+              - cert_file: /etc/nats-certs/nats/tls.crt
+                key_file: /etc/nats-certs/nats/tls.key
+              - cert_file: /etc/nats-certs/external/tls.crt
+                key_file: /etc/nats-certs/external/tls.key
+    cluster:
+      enabled: true
+      tls:
+        # Fixed name; must match the hardcoded cluster Secret rendered by
+        # uds-nats-config (charts/uds-nats-config/templates/nats-server-tls.yaml).
+        secretName: nats-cluster-tls
+        merge:
+          handshake_first: true
+    merge:
+      server_tags:
+        $tplYaml: |
+          - {{ if .Values.config.jetstream.enabled }}"jetstream:enabled"{{ else }}"jetstream:disabled"{{ end }}
+          {{- range .Values.serverTags }}
+          - {{ . | toString | lower | quote }}
+          {{- end }}
+    jetstream:
+      enabled: true
+      memoryStore:
+        enabled: true
+      merge:
+        sync_interval: << always >>
+
+  tlsCA:
+    configMapName: "nats-ca-bundle"
+
+  container:
+    env:
+      GOMEMLIMIT: 400MiB
+    merge:
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    patch:
+      - op: add
+        path: /volumeMounts/-
+        value:
+          name: external-tls
+          mountPath: /etc/nats-certs/external
+
+  podTemplate:
+    topologySpreadConstraints:
+      kubernetes.io/hostname:
+        maxSkew: 1
+        whenUnsatisfiable: ScheduleAnyway
+    patch:
+      - op: add
+        path: /spec/volumes/-
+        value:
+          name: external-tls
+          secret:
+            secretName: nats-external-tls
+            optional: true
+    merge:
+      spec:
+        securityContext:
+          runAsUser: 65534
+          runAsGroup: 65534
+          runAsNonRoot: true
+          fsGroup: 65534
+          seccompProfile:
+            type: RuntimeDefault

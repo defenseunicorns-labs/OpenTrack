@@ -1,0 +1,85 @@
+# Copyright 2024 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+{{- if .Values.tls.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $cluster := include "uds-nats-config.tls.clusterCert" . | fromJson }}
+{{- $external := (include "uds-nats-config.tls.clientConfig" . | fromJson).external }}
+{{- $client := include "uds-nats-config.tls.clientCert" (dict "root" . "extHit" $external.hit) | fromJson }}
+{{- $caBundle := printf "%s\n%s" ($client.ca | b64dec) ($cluster.ca | b64dec) }}
+{{/* ---------- Client listener cert (nats-server-tls): generated or inline byo ---------- */}}
+{{- if ne $client.mode "certManager" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nats-server-tls
+  namespace: {{ $ns }}
+  {{- if $client.sans }}
+  annotations:
+    uds.dev/nats-client-sans: {{ $client.sans | quote }}
+  {{- end }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ $client.crt }}
+  tls.key: {{ $client.key }}
+  ca.crt: {{ $client.ca }}
+---
+{{- end }}
+{{/* ---------- Cluster listener cert (nats-cluster-tls) ---------- */}}
+{{- if ne $cluster.mode "certManager" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nats-cluster-tls
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ $cluster.crt }}
+  tls.key: {{ $cluster.key }}
+  ca.crt: {{ $cluster.ca }}
+---
+{{- end }}
+{{/* ---------- External client cert (nats-external-tls) ----------
+     SNI-selected second chain for the external FQDN (ADR 0003). */}}
+{{- if or $external.hit (ne $client.mode "certManager") }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nats-external-tls
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ $external.hit | ternary $external.crt $client.crt }}
+  tls.key: {{ $external.hit | ternary $external.key $client.key }}
+  ca.crt: {{ $external.hit | ternary $external.ca $client.ca }}
+---
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nats-tls-ca
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+data:
+  ca.crt: |
+    {{- $client.ca | b64dec | nindent 4 }}
+---
+# ca_file for the NATS server + nats-box: trusts both the client CA and cluster CA.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nats-ca-bundle
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+data:
+  ca.crt: |
+    {{- $caBundle | nindent 4 }}
+{{- end }}

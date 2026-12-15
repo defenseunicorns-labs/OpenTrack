@@ -1,0 +1,30 @@
+# Copyright 2024 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+{{- if .Values.network.externalAccess.enabled }}
+{{- $fqdn := include "uds-nats-config.externalFqdn" . }}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: nats-passthrough-virtualservice
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- include "uds-nats-config.annotations" . | nindent 4 }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ $fqdn | quote }}
+  gateways:
+    - nats/nats-passthrough-gateway
+  tls:
+    - match:
+        - port: {{ .Values.network.externalAccess.port | default 4222 }}
+          sniHosts:
+            - {{ $fqdn | quote }}
+      route:
+        - destination:
+            host: nats.{{ .Release.Namespace }}.svc.cluster.local
+            port:
+              number: 4222
+{{- end }}

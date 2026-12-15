@@ -1,0 +1,106 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+{{/* cert-manager issuance (tls.client.certManager / tls.cluster.certManager.enabled) */}}
+{{- if .Values.tls.enabled }}
+{{- $ns := .Release.Namespace }}
+{{- $clientCfg := include "uds-nats-config.tls.clientConfig" . | fromJson }}
+{{- $cm := $clientCfg.certManager }}
+{{- $ccm := (include "uds-nats-config.tls.clusterConfig" . | fromJson).certManager }}
+{{- if $cm.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nats-server-tls
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+spec:
+  secretName: nats-server-tls
+  commonName: nats
+  dnsNames:
+    - nats
+    - nats.{{ $ns }}.svc
+    - nats.{{ $ns }}.svc.cluster.local
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+  duration: {{ $cm.duration }}
+  renewBefore: {{ $cm.renewBefore }}
+  issuerRef:
+    name: {{ $cm.issuerRef.name }}
+    kind: {{ $cm.issuerRef.kind }}
+    group: {{ $cm.issuerRef.group }}
+{{- if not $clientCfg.external.hit }}
+---
+{{/* External SNI chain (nats-external-tls). */}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nats-external-tls
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+spec:
+  secretName: nats-external-tls
+  commonName: nats
+  dnsNames:
+    {{- if .Values.network.externalAccess.enabled }}
+    - {{ include "uds-nats-config.externalFqdn" . }}
+    {{- else }}
+    - nats
+    - nats.{{ $ns }}.svc
+    - nats.{{ $ns }}.svc.cluster.local
+    {{- end }}
+    - localhost
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+  duration: {{ $cm.duration }}
+  renewBefore: {{ $cm.renewBefore }}
+  issuerRef:
+    name: {{ $cm.issuerRef.name }}
+    kind: {{ $cm.issuerRef.kind }}
+    group: {{ $cm.issuerRef.group }}
+{{- end }}
+{{- end }}
+{{- if $ccm.enabled }}
+---
+{{/* Cluster listener cert (server-to-server RAFT). */}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nats-cluster-tls
+  namespace: {{ $ns }}
+  labels:
+    {{- include "uds-nats-config.labels" . | nindent 4 }}
+spec:
+  secretName: nats-cluster-tls
+  commonName: nats-cluster
+  dnsNames:
+    - localhost
+    - nats-headless
+    - "*.nats-headless"
+    - nats-headless.{{ $ns }}.svc.cluster.local
+    - "*.nats-headless.{{ $ns }}.svc.cluster.local"
+  ipAddresses:
+    - 127.0.0.1
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+    - client auth
+  duration: {{ $ccm.duration }}
+  renewBefore: {{ $ccm.renewBefore }}
+  issuerRef:
+    name: {{ $ccm.issuerRef.name }}
+    kind: {{ $ccm.issuerRef.kind }}
+    group: {{ $ccm.issuerRef.group }}
+{{- end }}
+{{- end }}

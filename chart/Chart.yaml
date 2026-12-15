@@ -2,5 +2,18 @@ apiVersion: v2
 name: opentrack
 description: OpenTrack with UDS Core networking and SAML login
 type: application
-version: 0.1.10
+version: 0.1.11
 appVersion: "1.0.0"
+dependencies:
+  - name: valkey
+    version: 4.0.3
+    repository: oci://ghcr.io/defenseunicorns/bitferno
+    condition: valkey.enabled
+  - name: postgres-operator
+    version: 2.0.3
+    repository: https://opensource.zalando.com/postgres-operator/charts/postgres-operator
+    condition: postgres-operator.enabled
+  - name: nats
+    version: 2.15.3
+    repository: https://nats-io.github.io/k8s/helm/charts
+    condition: nats.enabled

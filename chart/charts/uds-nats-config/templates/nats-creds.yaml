@@ -1,0 +1,30 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+{{- with .Values.auth.sysCreds }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nats-sys-creds
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "uds-nats-config.labels" $ | nindent 4 }}
+type: Opaque
+stringData:
+  # nats-box reads nats.creds; tooling outside the cluster reads sys.creds.
+  nats.creds: {{ . | quote }}
+  sys.creds: {{ . | quote }}
+{{- end }}
+{{- with .Values.auth.nackCreds }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nats-nack-creds
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "uds-nats-config.labels" $ | nindent 4 }}
+type: Opaque
+stringData:
+  nack.creds: {{ . | quote }}
+{{- end }}
