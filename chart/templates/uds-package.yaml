@@ -1,3 +1,4 @@
+{{- if .Capabilities.APIVersions.Has "uds.dev/v1alpha1" }}
 {{- include "opentrack.samlSigning" . -}}
 apiVersion: uds.dev/v1alpha1
 kind: Package
@@ -5,6 +6,19 @@ metadata:
   name: opentrack
   namespace: {{ .Release.Namespace }}
 spec:
+  monitor:
+    - selector:
+        app.kubernetes.io/name: valkey
+      targetPort: 9121
+      portName: http-metrics
+      description: Metrics
+    - selector:
+        app.kubernetes.io/name: nats
+      targetPort: 7777
+      portName: prom-metrics
+      path: /metrics
+      kind: PodMonitor
+      description: Metrics scraping for NATS
   network:
     serviceMesh:
       mode: ambient
@@ -25,6 +39,14 @@ spec:
         remoteGenerated: IntraNamespace
       - direction: Egress
         remoteGenerated: IntraNamespace
+      - description: Allow OpenTrack to use its Valkey store
+        direction: Ingress
+        port: 6379
+        remoteNamespace: opentrack
+        remoteSelector:
+          app.kubernetes.io/name: opentrack
+        selector:
+          app.kubernetes.io/name: valkey
       - direction: Egress
         selector:
           app.kubernetes.io/name: opentrack
@@ -49,6 +71,36 @@ spec:
           application: spilo
         port: 5432
         description: UDS Data PostgreSQL backend when enabled
+      # NACK (optional component) watches jetstream.nats.io CRDs cluster-wide.
+      - direction: Egress
+        selector:
+          app.kubernetes.io/name: nack
+        remoteGenerated: KubeAPI
+        description: "NACK JetStream controller watching jetstream.nats.io CRDs"
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: monitoring
+        remoteSelector:
+          app.kubernetes.io/name: prometheus
+        port: 8222
+        description: "Prometheus scraping NATS monitor endpoint"
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: monitoring
+        remoteSelector:
+          app.kubernetes.io/name: prometheus
+        port: 7777
+        description: "Prometheus scraping NATS exporter endpoint"
+      - direction: Ingress
+        selector:
+          app.kubernetes.io/name: nats
+        remoteNamespace: "*"
+        remoteSelector:
+          selector: "*"
+        port: 4222
+        description: "NATS client connections"
       {{- if .Values.sourceAccess.enabled }}
       - direction: Egress
         selector:
@@ -85,3 +137,4 @@ spec:
             full.path: "true"
             single: "false"
   {{- end }}
+{{- end }}

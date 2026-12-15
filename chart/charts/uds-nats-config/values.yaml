@@ -30,9 +30,6 @@ network:
   # Requires config.monitor.enabled=true in NATS chart values
   monitoring:
     enabled: true
-    namespace: monitoring
-    selector:
-      app.kubernetes.io/name: prometheus
 
     jetstream:
       enabled: true
@@ -41,8 +38,6 @@ network:
   # Set to specific namespace or "*" for all namespaces
   allowClientsFrom:
     enabled: true
-    namespace: "*"
-    selector: {}
 
   # Allow egress to external NATS servers (for leafnodes/gateways).
   externalNats:

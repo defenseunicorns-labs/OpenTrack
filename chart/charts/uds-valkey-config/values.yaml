@@ -11,12 +11,4 @@ ambient: true
 
 replicas: 0
 
-additionalNetworkAllow:
-  - description: Allow OpenTrack to use its Valkey store
-    direction: Ingress
-    port: 6379
-    remoteNamespace: opentrack
-    remoteSelector:
-      app.kubernetes.io/name: opentrack
-    selector:
-      app.kubernetes.io/name: valkey
+additionalNetworkAllow: []
