@@ -31,8 +31,48 @@ storage:
 fileShare:
   claimName: ""
 
+sso:
+  enabled: true
+  signingSecret: opentrack-saml-signing
+  metadataUrl: http://keycloak-http.keycloak.svc.cluster.local:8080/realms/uds/protocol/saml/descriptor
+  publicOrigin: ""
+  adminGroup: /C-UAS/OpenTrack Admin
+
+auth:
+  # Optional bootstrap Secret with email and password keys. Once an account
+  # exists, OpenTrack ignores these values.
+  bootstrapSecret: opentrack-bootstrap-admin
+
+siteCode: OTK
+
+# Optional runtime access reconciliation. Approval entries are exact host,
+# port, protocol tuples; edit the ConfigMap to approve new destinations.
+sourceAccess:
+  enabled: false
+  # Reserve these ports on the Istio tenant gateway LoadBalancer up front.
+  tcpPorts: []
+  # Preprovision UDP Services on these ports. Envoy Gateway must be installed.
+  udpPorts: []
+  multicastRelay:
+    enabled: false
+    nodeSelector: {}
+    # Exact CIDR of the selected node's receiving interface, e.g. 192.0.2.10/32.
+    nodeCidr: ""
+    tolerations: []
+  approvals:
+    # One-time site choice: saved source requirements receive exact rules
+    # within the reserved listener pools without per-source ConfigMap edits.
+    auto: false
+    hosts: []
+    # Plain TCP/MQTT requires an exact source host and a bounded destination CIDR.
+    tcp: []
+    udp_ports: []
+    tcp_ingress_ports: []
+    multicast: []
+
 valkey:
   enabled: true
+  fullnameOverride: valkey
   image:
     registry: docker.io
     repository: bitnamilegacy/valkey
@@ -62,8 +102,8 @@ valkey:
     #   repository: bitnamilegacy/redis-exporter
     #   tag: 1.76.0-debian-12-r0
 
-  url: redis://valkey-primary.valkey-opentrack.svc.cluster.local:6379
-  host: valkey-primary.valkey-opentrack.svc.cluster.local:6379
+  url: redis://valkey-primary.opentrack.svc.cluster.local:6379
+  host: valkey-primary.opentrack.svc.cluster.local:6379
   urlSecret: opentrack-valkey-url
   passwordSecret: valkey-password
   passwordKey: valkey-password
@@ -75,7 +115,7 @@ valkey:
     existingSecretPasswordKey: valkey-password
 
 postgres-operator:
-  enabled: true
+  enabled: false
   image:
     registry: ghcr.io
     repository: zalando/postgres-operator
@@ -130,49 +170,126 @@ postgres-operator:
 
 nats:
   enabled: true
-  url: tls://nats.nats.svc.cluster.local:4222
+  fullnameOverride: nats
+  url: tls://nats.opentrack.svc.cluster.local:4222
   tlsFirst: true
   caConfigMap: nats-ca-bundle
   caKey: ca.crt
   # Optional explicit PEM. At install time the chart copies the NATS package's
   # CA ConfigMap into this namespace when this is empty.
   caPem: ""
+  # Baseline Helm values for the upstream nats chart (chart keyspace), applied as a
+  # chart valuesFile by common/zarf.yaml. Flavor files (upstream/unicorn-values.yaml)
+  # layer image pins on top; deploy-time overrides arrive via the .nats Zarf Values
+  # mapping in common/zarf.yaml.
+  # Metrics are scraped through the UDS Package CR's monitor block
+  # (charts/uds-nats-config), not the chart's own PodMonitor.
+  promExporter:
+    enabled: true
 
-sso:
-  enabled: true
-  signingSecret: opentrack-saml-signing
-  metadataUrl: http://keycloak-http.keycloak.svc.cluster.local:8080/realms/uds/protocol/saml/descriptor
-  publicOrigin: ""
-  adminGroup: /C-UAS/OpenTrack Admin
+  reloader:
+    patch:
+      - $tplYamlSpread: |
+          {{- if .Values.config.nats.tls.enabled }}
+          {{- range list "nats/tls.crt" "nats/tls.key" "external/tls.crt" "external/tls.key" }}
+          - op: add
+            path: /args/-
+            value: -config
+          - op: add
+            path: /args/-
+            value: /etc/nats-certs/{{ . }}
+          {{- end }}
+          {{- end }}
 
-auth:
-  # Optional bootstrap Secret with email and password keys. Once an account
-  # exists, OpenTrack ignores these values.
-  bootstrapSecret: opentrack-bootstrap-admin
+  natsBox:
+    container:
+      merge:
+        workingDir: /tmp
 
-siteCode: OTK
+  # Extra server tags (key:value strings) appended after the jetstream tag.
+  serverTags: []
 
-# Optional runtime access reconciliation. Approval entries are exact host,
-# port, protocol tuples; edit the ConfigMap to approve new destinations.
-sourceAccess:
-  enabled: false
-  # Reserve these ports on the Istio tenant gateway LoadBalancer up front.
-  tcpPorts: []
-  # Preprovision UDP Services on these ports. Envoy Gateway must be installed.
-  udpPorts: []
-  multicastRelay:
-    enabled: false
-    nodeSelector: {}
-    # Exact CIDR of the selected node's receiving interface, e.g. 192.0.2.10/32.
-    nodeCidr: ""
-    tolerations: []
-  approvals:
-    # One-time site choice: saved source requirements receive exact rules
-    # within the reserved listener pools without per-source ConfigMap edits.
-    auto: false
-    hosts: []
-    # Plain TCP/MQTT requires an exact source host and a bounded destination CIDR.
-    tcp: []
-    udp_ports: []
-    tcp_ingress_ports: []
-    multicast: []
+  config:
+    nats:
+      tls:
+        # Fixed name; must match the hardcoded client Secret rendered by
+        # uds-nats-config (charts/uds-nats-config/templates/nats-server-tls.yaml).
+        secretName: nats-server-tls
+        merge:
+          handshake_first: true
+        patch:
+          - op: remove
+            path: /cert_file
+          - op: remove
+            path: /key_file
+          - op: add
+            path: /certs
+            value:
+              - cert_file: /etc/nats-certs/nats/tls.crt
+                key_file: /etc/nats-certs/nats/tls.key
+              - cert_file: /etc/nats-certs/external/tls.crt
+                key_file: /etc/nats-certs/external/tls.key
+    cluster:
+      enabled: true
+      tls:
+        # Fixed name; must match the hardcoded cluster Secret rendered by
+        # uds-nats-config (charts/uds-nats-config/templates/nats-server-tls.yaml).
+        secretName: nats-cluster-tls
+        merge:
+          handshake_first: true
+    merge:
+      server_tags:
+        $tplYaml: |
+          - {{ if .Values.config.jetstream.enabled }}"jetstream:enabled"{{ else }}"jetstream:disabled"{{ end }}
+          {{- range .Values.serverTags }}
+          - {{ . | toString | lower | quote }}
+          {{- end }}
+    jetstream:
+      memoryStore:
+        enabled: true
+      merge:
+        sync_interval: << always >>
+
+  tlsCA:
+    configMapName: "nats-ca-bundle"
+
+  container:
+    env:
+      GOMEMLIMIT: 400MiB
+    merge:
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    patch:
+      - op: add
+        path: /volumeMounts/-
+        value:
+          name: external-tls
+          mountPath: /etc/nats-certs/external
+
+  podTemplate:
+    topologySpreadConstraints:
+      kubernetes.io/hostname:
+        maxSkew: 1
+        whenUnsatisfiable: ScheduleAnyway
+    patch:
+      - op: add
+        path: /spec/volumes/-
+        value:
+          name: external-tls
+          secret:
+            secretName: nats-external-tls
+            optional: true
+    merge:
+      spec:
+        securityContext:
+          runAsUser: 65534
+          runAsGroup: 65534
+          runAsNonRoot: true
+          fsGroup: 65534
+          seccompProfile:
+            type: RuntimeDefault
