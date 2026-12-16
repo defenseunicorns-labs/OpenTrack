@@ -100,17 +100,30 @@ jobs:
           name: image-digest
           path: image-digest.txt
           overwrite: true
-      - name: Extract .deb packages from multi-arch image
+      - name: Extract and stamp .deb packages from multi-arch image
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           ref="$(python3 -c 'import json; print(json.load(open("release-candidate.json"))["reference"])')"
+          SAFE_TAG=$(printf '%s' "$TAG" | sed 's/[^a-zA-Z0-9._+-]/-/g')
+          
+          # Convert tag to a valid Debian version (e.g., v1.2.3 -> 1.2.3, or fallback 0~tag)
+          DEB_VER=$(printf '%s' "$TAG" | sed 's/^v//; s/[^a-zA-Z0-9.+~-]/+/g; s/-/~/g')
+          case "$DEB_VER" in [0-9]*) ;; *) DEB_VER="0~$DEB_VER" ;; esac
+
           mkdir -p ./release-debs
           for arch in amd64 arm64; do
-            echo "Extracting .deb for linux/$arch from $ref..."
             CONTAINER_ID=$(docker create --platform "linux/$arch" "$ref")
-            docker cp "$CONTAINER_ID:/deb-output/." ./release-debs/
+            docker cp "$CONTAINER_ID:/deb-output/." "./tmp-$arch/"
             docker rm "$CONTAINER_ID"
+
+            # Unpack, update Version in control file, and repack (takes <1 second)
+            dpkg-deb -R ./tmp-$arch/*.deb "./pkg-$arch"
+            sed -i "s/^Version:.*/Version: ${DEB_VER}/" "./pkg-$arch/DEBIAN/control"
+            dpkg-deb --root-owner-group --build "./pkg-$arch" "./release-debs/opentrack_${SAFE_TAG}_${arch}.deb"
+            
+            rm -rf "./tmp-$arch" "./pkg-$arch"
           done
-          ls -la ./release-debs
       - name: Upload .deb packages to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
