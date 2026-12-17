@@ -85,6 +85,50 @@ fn every_tracker_classifies_no_higher_than_unknown_and_a_domain() {
 }
 
 #[test]
+fn selected_plot_extensions_survive_tracking_as_evidence() {
+    for algorithm in ["gnn", "mht"] {
+        let mut settings = spec(algorithm);
+        settings.carry_ext_keys = vec![
+            "classifications".into(),
+            "source_detection_report".into(),
+            "reported_position_error".into(),
+        ];
+        let mut tracker = Tracker::new(settings).unwrap();
+        let plots = (0..8)
+            .map(|i| {
+                let mut plot = loud_plot(i);
+                plot.ext.insert(
+                    "classifications".into(),
+                    serde_json::json!([{"type": "Animal", "sub_class": [{"type": "Bird", "level": 1}]}]),
+                );
+                plot.ext.insert(
+                    "source_detection_report".into(),
+                    serde_json::json!({"report_id": format!("report-{i}"), "location": {"x_error": 0.01}}),
+                );
+                plot.ext.insert(
+                    "reported_position_error".into(),
+                    serde_json::json!({"x_error": 0.01}),
+                );
+                plot
+            })
+            .collect();
+        let reports = run_all(&mut tracker, plots);
+        assert!(!reports.is_empty(), "{algorithm}");
+        for report in reports {
+            assert_eq!(report.ext["classifications"][0]["type"], "Animal");
+            assert!(report.ext["source_detection_report"]["report_id"].is_string());
+            assert_eq!(report.ext["reported_position_error"]["x_error"], 0.01);
+            assert!(report.ext.get("rcs").is_none());
+            assert!(report.classification.cot_type.is_none());
+            assert_eq!(
+                report.classification.affiliation,
+                Some(Affiliation::Unknown)
+            );
+        }
+    }
+}
+
+#[test]
 fn domain_comes_from_the_spec_or_the_plots_and_never_space() {
     let mut s = spec("gnn");
     s.domain = Some(TrackerDomain::Subsurface);
