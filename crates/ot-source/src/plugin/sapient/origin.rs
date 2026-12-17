@@ -13,6 +13,26 @@ const MAX_PENDING: usize = 2048;
 pub(super) struct Options {
     pub resolve_bearing_origin: bool,
     pub max_position_gap_secs: u32,
+    pub position_error_is_one_sigma: bool,
+    pub bearing_error_is_one_sigma: bool,
+    pub bearing_error_angle_units: BearingErrorAngleUnits,
+    pub bearing_error_range_units: BearingErrorRangeUnits,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum BearingErrorAngleUnits {
+    #[default]
+    Radians,
+    CoordinateSystem,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum BearingErrorRangeUnits {
+    #[default]
+    Metres,
+    CoordinateSystem,
 }
 
 impl Options {

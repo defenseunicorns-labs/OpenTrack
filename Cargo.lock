@@ -2652,6 +2652,7 @@ dependencies = [
  "rumqttc",
  "rustls",
  "rustls-native-certs",
+ "sapient-rs",
  "serde",
  "serde_json",
  "socket2",
