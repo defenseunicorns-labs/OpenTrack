@@ -97,6 +97,9 @@ pub struct TrackerSpec {
     /// Track keys are this prefix, a tag for the tracker's run and a number (`T3f2a-12`).
     #[serde(default = "d_prefix")]
     pub key_prefix: String,
+    /// Extension fields from the latest matched plot to keep as reported evidence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carry_ext_keys: Vec<String>,
     #[serde(default)]
     pub mht: MhtSpec,
     /// Set `confirm_within_secs` and the drop times from the sensor's revisit
@@ -371,6 +374,13 @@ impl TrackerSpec {
             return Err(
                 "tracker confirm_hits, mht.n_scan and mht.max_branches must be at least 1".into(),
             );
+        }
+        if self
+            .carry_ext_keys
+            .iter()
+            .any(|key| key.is_empty() || key.contains('.'))
+        {
+            return Err("tracker carry_ext_keys must contain extension field names".into());
         }
         if !(self.scan_hold_secs >= 0.0 && self.cluster_m >= 0.0) {
             return Err("tracker scan_hold_secs and cluster_m must not be negative".into());
@@ -834,7 +844,12 @@ impl Tracker {
             security: None,
             state: r.dropped.then_some(ot_core::TrackState::Dropped),
             track_type: det.track_type,
-            ext: Default::default(),
+            ext: det
+                .ext
+                .iter()
+                .filter(|(key, _)| self.spec.carry_ext_keys.contains(key))
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
             origin: None,
             geometry: None,
         }

@@ -73,6 +73,8 @@ pub enum Builtin {
     VerticalRateMps,
     AltitudeHaeM,
     CepM,
+    /// The selected track view's ellipse, circular error, and covariance.
+    Uncertainty,
     Callsign,
     /// Every identifier, `[{scheme, value}]`.
     Identifiers,
@@ -95,7 +97,7 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 21] = [
+    pub const ALL: [Builtin; 22] = [
         Builtin::State,
         Builtin::CotType,
         Builtin::CourseDeg,
@@ -104,6 +106,7 @@ impl Builtin {
         Builtin::VerticalRateMps,
         Builtin::AltitudeHaeM,
         Builtin::CepM,
+        Builtin::Uncertainty,
         Builtin::Callsign,
         Builtin::Identifiers,
         Builtin::PlatformType,
@@ -129,7 +132,7 @@ impl Builtin {
             | Confidence => ExtType::Number,
             ObservationCount => ExtType::Integer,
             FirstSeen | LastSeen => ExtType::Timestamp,
-            Identifiers | Sources | Contributors => ExtType::Json,
+            Identifiers | Sources | Contributors | Uncertainty => ExtType::Json,
         }
     }
 
@@ -153,6 +156,7 @@ impl Builtin {
                 "uncertainty.ellipse.semi_major_m",
                 "uncertainty.ellipse.semi_minor_m",
             ],
+            Uncertainty => &["uncertainty"],
             Callsign => &["callsign"],
             Identifiers => &["identifiers"],
             PlatformType => &["platform.type_code"],
@@ -184,6 +188,7 @@ impl Builtin {
             VerticalRateMps => num(v.kinematics.vertical_rate_mps),
             AltitudeHaeM => num(v.position.altitude_hae_m),
             CepM => num(v.uncertainty.and_then(|u| u.cep_m())),
+            Uncertainty => v.uncertainty.and_then(|u| serde_json::to_value(u).ok()),
             Callsign => text(&v.callsign),
             Identifiers => (!v.identifiers.is_empty()).then(|| json!(v.identifiers)),
             PlatformType => text(&v.platform.type_code),
@@ -537,6 +542,34 @@ mod tests {
                 feed: json!("SAN DIEGO"),
                 source_id: "aisstream".into(),
             }]
+        );
+    }
+
+    #[test]
+    fn publishes_selected_track_uncertainty_with_covariance() {
+        let schema: ExtensionSchema = serde_json::from_value(json!({
+            "version": 3,
+            "fields": [{"key": "track_uncertainty", "type": "json", "builtin": "uncertainty"}]
+        }))
+        .unwrap();
+        schema.validate().unwrap();
+        let mut track = track();
+        track.view.uncertainty = Some(ot_core::Uncertainty {
+            covariance: Some(ot_core::Covariance {
+                position: [100.0, 12.0, 64.0],
+                velocity: Some([4.0, 0.0, 9.0]),
+                cross: None,
+            }),
+            ..Default::default()
+        });
+        let (attributes, _) = resolve_attributes(&schema, &track);
+        assert_eq!(
+            attributes["track_uncertainty"]["covariance"]["position"],
+            json!([100.0, 12.0, 64.0])
+        );
+        assert_eq!(
+            attributes["track_uncertainty"]["covariance"]["velocity"],
+            json!([4.0, 0.0, 9.0])
         );
     }
 
