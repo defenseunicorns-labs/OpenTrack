@@ -49,6 +49,7 @@ nix.workspace = true
 [dev-dependencies]
 rcgen.workspace = true
 tempfile.workspace = true
+sapient-rs = "0.2.0"
 
 [lints]
 workspace = true
